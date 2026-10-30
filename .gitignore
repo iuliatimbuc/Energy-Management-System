@@ -1,0 +1,15 @@
+# build-uri si dependinte (nu se urca)
+target/
+node_modules/
+dist/
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# altele
+HELP.md
+.DS_Store

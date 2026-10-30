@@ -1,0 +1,72 @@
+server:
+  port: 8080
+
+jwt:
+  secret: ${JWT_SECRET:energy-management-system-secret-key-ds-2026-very-long}
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOriginPatterns:
+                  - "http://localhost:*"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+          routes:
+            - id: auth-service
+              uri: ${AUTH_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/auth/login,/api/auth/register
+              filters:
+                - StripPrefix=1
+
+            - id: user-service
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/users/**
+              filters:
+                - StripPrefix=1
+
+            - id: device-service
+              uri: ${DEVICE_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/devices/**
+              filters:
+                - StripPrefix=1
+
+            - id: auth-docs
+              uri: ${AUTH_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/auth-service/v3/api-docs
+              filters:
+                - RewritePath=/auth-service/(?<path>.*), /$\{path}
+
+            - id: user-docs
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/user-service/v3/api-docs
+              filters:
+                - RewritePath=/user-service/(?<path>.*), /$\{path}
+
+            - id: device-docs
+              uri: ${DEVICE_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/device-service/v3/api-docs
+              filters:
+                - RewritePath=/device-service/(?<path>.*), /$\{path}
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: auth-service
+        url: /auth-service/v3/api-docs
+      - name: user-service
+        url: /user-service/v3/api-docs
+      - name: device-service
+        url: /device-service/v3/api-docs
