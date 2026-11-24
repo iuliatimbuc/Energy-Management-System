@@ -120,24 +120,4 @@ public class DeviceController {
     public DeviceResponse unassign(@Parameter(description = "Id-ul dispozitivului", example = "1") @PathVariable Long deviceId) {
         return service.unassign(deviceId);
     }
-
-    // ---- interne: apelate de user-service ----
-
-    @Operation(summary = "[intern] Elibereaza toate dispozitivele unui utilizator sters",
-            description = "Apelat de user-service cand se sterge un utilizator.")
-    @ApiResponse(responseCode = "204", description = "Dispozitive eliberate")
-    @DeleteMapping("/user/{userId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unassignAll(@Parameter(description = "Id-ul utilizatorului", example = "2") @PathVariable Long userId) {
-        service.unassignAllFromUser(userId);
-    }
-
-    @Operation(summary = "[intern] Inregistreaza un utilizator nou in device-service",
-            description = "Apelat de user-service cand se creeaza un utilizator.")
-    @ApiResponse(responseCode = "201", description = "Id utilizator inregistrat")
-    @PostMapping("/users/{userId}")
-    @ResponseStatus(HttpStatus.CREATED)
-    public void addUser(@Parameter(description = "Id-ul utilizatorului", example = "2") @PathVariable Long userId) {
-        service.addUser(userId);
-    }
 }

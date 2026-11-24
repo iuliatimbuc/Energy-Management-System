@@ -5,22 +5,27 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.ds.device.dto.DeviceRequest;
 import ro.ds.device.dto.DeviceResponse;
 import ro.ds.device.exception.NotFoundException;
+import ro.ds.device.messaging.SyncPublisher;
 import ro.ds.device.model.Device;
 import ro.ds.device.model.UserRef;
 import ro.ds.device.repository.DeviceRepository;
 import ro.ds.device.repository.UserRefRepository;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class DeviceService {
 
     private final DeviceRepository repo;
     private final UserRefRepository userRefs;   // copia userilor in device_db
+    private final SyncPublisher sync;
 
-    public DeviceService(DeviceRepository repo, UserRefRepository userRefs) {
+    public DeviceService(DeviceRepository repo, UserRefRepository userRefs, SyncPublisher sync) {
         this.repo = repo;
         this.userRefs = userRefs;
+        this.sync = sync;
     }
 
     public List<DeviceResponse> findAll() {
@@ -39,19 +44,25 @@ public class DeviceService {
     public DeviceResponse create(DeviceRequest req) {
         Device d = new Device();
         apply(d, req);
-        return DeviceResponse.from(repo.save(d));
+        d = repo.save(d);
+        sync.publish("device.created", deviceEvent("DEVICE_CREATED", d));
+        return DeviceResponse.from(d);
     }
 
     @Transactional
     public DeviceResponse update(Long id, DeviceRequest req) {
         Device d = get(id);
         apply(d, req);
-        return DeviceResponse.from(repo.save(d));
+        d = repo.save(d);
+        sync.publish("device.updated", deviceEvent("DEVICE_UPDATED", d));
+        return DeviceResponse.from(d);
     }
 
     @Transactional
     public void delete(Long id) {
-        repo.delete(get(id));
+        Device d = get(id);
+        repo.delete(d);
+        sync.publish("device.deleted", deviceEvent("DEVICE_DELETED", d));
     }
 
     @Transactional
@@ -61,28 +72,47 @@ public class DeviceService {
             throw new NotFoundException("User " + userId + " not found");
         Device d = get(deviceId);
         d.setUserId(userId);
-        return DeviceResponse.from(repo.save(d));
+        d = repo.save(d);
+        sync.publish("device.updated", deviceEvent("DEVICE_UPDATED", d));
+        return DeviceResponse.from(d);
     }
 
     @Transactional
     public DeviceResponse unassign(Long deviceId) {
         Device d = get(deviceId);
         d.setUserId(null);
-        return DeviceResponse.from(repo.save(d));
+        d = repo.save(d);
+        sync.publish("device.updated", deviceEvent("DEVICE_UPDATED", d));
+        return DeviceResponse.from(d);
     }
 
-    // apelat de user-service cand se creeaza un user nou
+    // apelat din UserSyncListener la USER_CREATED
     @Transactional
     public void addUser(Long userId) {
         userRefs.save(new UserRef(userId));
     }
 
-    // apelat de user-service cand se sterge un user
+    // apelat din UserSyncListener la USER_DELETED
     @Transactional
     public void unassignAllFromUser(Long userId) {
-        repo.unassignAllFromUser(userId);
+        List<Device> owned = repo.findByUserId(userId);
+        for (Device d : owned) {
+            d.setUserId(null);
+            repo.save(d);
+            sync.publish("device.updated", deviceEvent("DEVICE_UPDATED", d));
+        }
         if (userRefs.existsById(userId))
             userRefs.deleteById(userId);
+    }
+
+    private Map<String, Object> deviceEvent(String type, Device d) {
+        Map<String, Object> e = new HashMap<>();   // HashMap pentru ca userId poate fi null
+        e.put("type", type);
+        e.put("deviceId", d.getId());
+        e.put("userId", d.getUserId());
+        e.put("name", d.getName());
+        e.put("maxConsumption", d.getMaxConsumption());
+        return e;
     }
 
     private void apply(Device d, DeviceRequest r) {

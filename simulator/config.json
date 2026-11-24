@@ -1,0 +1,12 @@
+{
+  "device_id": 1,
+  "interval_seconds": 2,
+  "start_date": null,
+  "rabbitmq": {
+    "host": "localhost",
+    "port": 5672,
+    "username": "ems",
+    "password": "ems",
+    "exchange": "data.exchange"
+  }
+}

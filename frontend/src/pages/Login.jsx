@@ -17,7 +17,7 @@ export default function Login() {
     e.preventDefault();
     setError('');
     setLoading(true);
-    try {
+    try { // salveaza in localstorage
       const data = await login(username, password); // { token, userId, username, role }
       signIn(data);
       navigate(data.role === 'ADMIN' ? '/admin' : '/client');

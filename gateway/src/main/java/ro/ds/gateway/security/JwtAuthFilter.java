@@ -33,7 +33,6 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
         ServerHttpRequest req = exchange.getRequest();
         String path = req.getURI().getPath();
 
-        // rute publice: login/register, documentatia Swagger, preflight CORS
         if (!path.startsWith("/api/") || path.startsWith("/api/auth/")
                 || req.getMethod() == HttpMethod.OPTIONS) {
             return chain.filter(exchange);
@@ -46,6 +45,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
         }
         Claims claims;
         try {
+            // validare token
             claims = Jwts.parser().verifyWith(key).build()
                     .parseSignedClaims(header.substring(7)).getPayload();
         } catch (JwtException | IllegalArgumentException e) {
@@ -72,7 +72,9 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     private boolean clientAllowed(HttpMethod method, String path, Long userId) {
         if (method != HttpMethod.GET) return false;
         return path.equals("/api/devices/user/" + userId)
-                || path.equals("/api/users/" + userId);
+                || path.equals("/api/users/" + userId)
+                || path.equals("/api/monitoring/user/" + userId)
+                || path.startsWith("/api/monitoring/user/" + userId + "/");
     }
 
     private Mono<Void> reject(ServerWebExchange exchange, HttpStatus status) {

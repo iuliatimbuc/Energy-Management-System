@@ -1,4 +1,19 @@
 services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ems
+      RABBITMQ_DEFAULT_PASS: ems
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [ds-net]
+
   auth-db:
     image: postgres:16
     environment:
@@ -50,6 +65,23 @@ services:
       retries: 10
     networks: [ds-net]
 
+  monitoring-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: monitoring_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5435:5432"
+    volumes:
+      - monitoring-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d monitoring_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [ds-net]
+
   auth-service:
     build: ./auth
     environment:
@@ -58,8 +90,13 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       JWT_SECRET: energy-management-system-secret-key-ds-2026-very-long
       USER_SERVICE_URL: http://user-service:8081
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
     depends_on:
       auth-db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks: [ds-net]
 
@@ -69,10 +106,14 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/user_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      DEVICE_SERVICE_URL: http://device-service:8082
       AUTH_SERVICE_URL: http://auth-service:8083
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
     depends_on:
       user-db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       auth-service:
         condition: service_started
@@ -84,10 +125,31 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://device-db:5432/device_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
     depends_on:
       device-db:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks: [ds-net]
+
+  monitoring-service:
+    build: ./monitoring
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://monitoring-db:5432/monitoring_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
+    depends_on:
+      monitoring-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks: [ds-net] 
 
   gateway:
     build: ./gateway
@@ -97,11 +159,13 @@ services:
       AUTH_SERVICE_URL: http://auth-service:8083
       USER_SERVICE_URL: http://user-service:8081
       DEVICE_SERVICE_URL: http://device-service:8082
+      MONITORING_SERVICE_URL: http://monitoring-service:8084
       JWT_SECRET: energy-management-system-secret-key-ds-2026-very-long
     depends_on:
       - auth-service
       - user-service
       - device-service
+      - monitoring-service
     networks: [ds-net]
 
   frontend:
@@ -116,6 +180,7 @@ volumes:
   auth-db-data:
   user-db-data:
   device-db-data:
+  monitoring-db-data:
 
 networks:
   ds-net:

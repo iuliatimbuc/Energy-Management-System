@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict YKJYEcKKWVSePh5XmeIYBPiZqc4Oaf2q7LZ5dsaieo47eHfVBEzbzqejIOA4Hgs
+\restrict pQRF66BzzpnEGRKT7OzQPKqz0AZTJFt0HndwTjdH1jRIvDKs057QNhYL4SwIPsH
 
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg13+2)
 -- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg13+2)
@@ -72,14 +72,15 @@ ALTER TABLE public.users OWNER TO postgres;
 --
 
 COPY public.devices (id, description, location, max_consumption, name, user_id) FROM stdin;
-2	Laptop Lenovo ThinkPad	Birou	0.1	Laptop	\N
-3	Cuptor incorporabil Whirlpool	Bucatarie	2.8	Cuptor electric	\N
 4	Boiler Ariston 80L	Baie	2.5	Boiler electric	\N
 5	Daikin 12000 BTU	Dormitor	3	Aer conditionat	\N
-6	Smart TV LG 55 inch	Sufragerie	0.8	Televizor	\N
 7	Masina de spalat rufe Bosch 8kg	Baie	2.2	Masina de spalat	\N
-8	Frigider Samsung cu congelator	Bucatarie	1.5	Frigider	\N
 1	Beko 13 seturi	Bucatarie	1.9	Masina de spalat vase	2
+2	Laptop Lenovo ThinkPad	Birou	0.1	Laptop	2
+8	Frigider Samsung cu congelator	Bucatarie	1.5	Frigider	2
+3	Cuptor incorporabil Whirlpool	Bucatarie	2.8	Cuptor electric	4
+6	Smart TV LG 55 inch	Sufragerie	0.8	Televizor	4
+10	Beko 13 seturi	Baie	2.4	Masina de spalat haine	5
 \.
 
 
@@ -90,6 +91,8 @@ COPY public.devices (id, description, location, max_consumption, name, user_id) 
 COPY public.users (id) FROM stdin;
 1
 2
+4
+5
 \.
 
 
@@ -97,7 +100,7 @@ COPY public.users (id) FROM stdin;
 -- Name: devices_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.devices_id_seq', 8, true);
+SELECT pg_catalog.setval('public.devices_id_seq', 10, true);
 
 
 --
@@ -120,5 +123,5 @@ ALTER TABLE ONLY public.users
 -- PostgreSQL database dump complete
 --
 
-\unrestrict YKJYEcKKWVSePh5XmeIYBPiZqc4Oaf2q7LZ5dsaieo47eHfVBEzbzqejIOA4Hgs
+\unrestrict pQRF66BzzpnEGRKT7OzQPKqz0AZTJFt0HndwTjdH1jRIvDKs057QNhYL4SwIPsH
 

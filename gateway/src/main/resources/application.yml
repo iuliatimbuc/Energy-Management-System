@@ -15,7 +15,7 @@ spring:
             cors-configurations:
               '[/**]':
                 allowedOriginPatterns:
-                  - "http://localhost:*"
+                  - "http://localhost:*"  # frontend-ul de pe localhost:3000
                 allowedMethods: "*"
                 allowedHeaders: "*"
           routes:
@@ -40,6 +40,13 @@ spring:
               filters:
                 - StripPrefix=1
 
+            - id: monitoring-service
+              uri: ${MONITORING_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/monitoring/**
+              filters:
+                - StripPrefix=1
+
             - id: auth-docs
               uri: ${AUTH_SERVICE_URL:http://localhost:8083}
               predicates:
@@ -61,6 +68,13 @@ spring:
               filters:
                 - RewritePath=/device-service/(?<path>.*), /$\{path}
 
+            - id: monitoring-docs
+              uri: ${MONITORING_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/monitoring-service/v3/api-docs
+              filters:
+                - RewritePath=/monitoring-service/(?<path>.*), /$\{path}
+
 springdoc:
   swagger-ui:
     urls:
@@ -70,3 +84,5 @@ springdoc:
         url: /user-service/v3/api-docs
       - name: device-service
         url: /device-service/v3/api-docs
+      - name: monitoring-service
+        url: /monitoring-service/v3/api-docs

@@ -10,6 +10,7 @@ export default function UsersTab() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
+  // aduce lista de user de la server
   const load = () =>
     getUsers()
       .then(setUsers)

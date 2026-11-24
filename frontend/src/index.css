@@ -303,3 +303,65 @@ th {
 .device-card dd {
   margin: 0;
 }
+
+/* grafic consum */
+.chart-card {
+    margin-bottom: 24px;
+}
+
+.chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.chart-controls {
+    display: flex;
+    gap: 12px;
+}
+
+.chart-controls label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.chart {
+    width: 100%;
+    height: auto;
+}
+
+.chart-bar {
+    fill: var(--primary);
+}
+
+.chart-bar:hover {
+    fill: var(--primary-dark);
+}
+
+.chart-grid {
+    stroke: var(--border);
+}
+
+.chart-axis-line {
+    stroke: var(--muted);
+}
+
+.chart-label {
+    font-size: 11px;
+    fill: var(--muted);
+}
+
+.chart-axis {
+    font-size: 12px;
+    fill: var(--text);
+}
+
+.section-title {
+    margin-top: 8px;
+}

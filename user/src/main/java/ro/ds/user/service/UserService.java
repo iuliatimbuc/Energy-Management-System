@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClientException;
 import ro.ds.user.dto.UserRequest;
 import ro.ds.user.dto.UserResponse;
 import ro.ds.user.exception.NotFoundException;
+import ro.ds.user.messaging.SyncPublisher;
 import ro.ds.user.model.User;
 import ro.ds.user.repository.UserRepository;
 
@@ -20,15 +21,15 @@ import java.util.Map;
 public class UserService {
 
     private final UserRepository repo;
-    private final RestClient deviceClient;
     private final RestClient authClient;
+    private final SyncPublisher sync;
 
     public UserService(UserRepository repo,
-                       @Value("${device.service.url}") String deviceUrl,
-                       @Value("${auth.service.url}") String authUrl) {
+                       @Value("${auth.service.url}") String authUrl,
+                       SyncPublisher sync) {
         this.repo = repo;
-        this.deviceClient = RestClient.create(deviceUrl);
         this.authClient = RestClient.create(authUrl);
+        this.sync = sync;
     }
 
     public List<UserResponse> findAll() {
@@ -52,28 +53,26 @@ public class UserService {
         apply(u, req);
         u = repo.save(u);   // aici primim id-ul generat
 
-        // 1. copia userului in device-service (tabela users din device_db)
-        try {
-            deviceClient.post().uri("/devices/users/{id}", u.getId())
-                    .retrieve().toBodilessEntity();
-        } catch (RestClientException e) {
-            // exceptie -> tranzactia se anuleaza, userul nu ramane in user_db
-            throw new IllegalArgumentException("Could not register user in device-service: " + e.getMessage());
-        }
-
-        // 2. credentialele (parola) in auth-service
+        // 1. credentialele (parola) in auth-service - REST, sincron
         try {
             authClient.post().uri("/auth/credentials")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(credentials(u, req.getPassword()))
                     .retrieve().toBodilessEntity();
         } catch (RestClientException e) {
-            // device-service a salvat deja copia -> o stergem ca sa nu ramana date inconsistente
-            try {
-                deviceClient.delete().uri("/devices/user/{id}", u.getId())
-                        .retrieve().toBodilessEntity();
-            } catch (RestClientException ignored) { }
+            // exceptie -> tranzactia se anuleaza, userul nu ramane in user_db
             throw new IllegalArgumentException("Could not save credentials: " + e.getMessage());
+        }
+
+        // 2. eveniment de sincronizare in RabbitMQ -> device-service isi salveaza id-ul userului
+        try {
+            sync.publish("user.created", userEvent("USER_CREATED", u));
+        } catch (Exception e) {
+            // brokerul nu e disponibil -> anulam si credentialele deja salvate (compensare)
+            try {
+                authClient.delete().uri("/auth/credentials/{id}", u.getId()).retrieve().toBodilessEntity();
+            } catch (RestClientException ignored) { }
+            throw new IllegalArgumentException("Could not publish sync event: " + e.getMessage());
         }
 
         return UserResponse.from(u);
@@ -90,14 +89,20 @@ public class UserService {
         apply(u, req);
         u = repo.save(u);
 
-        try {
-            authClient.put().uri("/auth/credentials/{id}", id)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(credentials(u, req.getPassword()))
-                    .retrieve().toBodilessEntity();
-        } catch (RestClientException e) {
-            throw new IllegalArgumentException("Could not update credentials: " + e.getMessage());
+        // parola noua (daca a fost schimbata) merge direct la auth-service, prin REST
+        if (req.getPassword() != null && !req.getPassword().isBlank()) {
+            try {
+                authClient.put().uri("/auth/credentials/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(credentials(u, req.getPassword()))
+                        .retrieve().toBodilessEntity();
+            } catch (RestClientException e) {
+                throw new IllegalArgumentException("Could not update password: " + e.getMessage());
+            }
         }
+
+        // username-ul si rolul se sincronizeaza prin eveniment
+        sync.publish("user.updated", userEvent("USER_UPDATED", u));
         return UserResponse.from(u);
     }
 
@@ -105,16 +110,21 @@ public class UserService {
     public void delete(Long id) {
         User u = get(id);
         repo.delete(u);
+
         try {
-            deviceClient.delete().uri("/devices/user/{id}", id).retrieve().toBodilessEntity();
+            sync.publish("user.deleted", userEvent("USER_DELETED", u));
         } catch (Exception e) {
-            System.err.println("Could not unassign devices: " + e.getMessage());
+            System.err.println("Could not publish user.deleted: " + e.getMessage());
         }
-        try {
-            authClient.delete().uri("/auth/credentials/{id}", id).retrieve().toBodilessEntity();
-        } catch (Exception e) {
-            System.err.println("Could not delete credentials: " + e.getMessage());
-        }
+    }
+
+    private Map<String, Object> userEvent(String type, User u) {
+        Map<String, Object> e = new HashMap<>();
+        e.put("type", type);
+        e.put("userId", u.getId());
+        e.put("username", u.getUsername());
+        e.put("role", u.getRole().name());
+        return e;
     }
 
     private Map<String, Object> credentials(User u, String password) {

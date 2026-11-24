@@ -60,8 +60,6 @@ public class AuthService {
         return login(new LoginRequest(r.username(), r.password()));
     }
 
-    // apelate intern de user-service
-
     @Transactional
     public void createCredential(CredentialRequest r) {
         if (repo.existsByUsername(r.username()))
@@ -94,5 +92,15 @@ public class AuthService {
 
     private String extractError(String body) {
         return body.replaceAll(".*\"error\"\\s*:\\s*\"([^\"]*)\".*", "$1");
+    }
+
+    // apelat din UserSyncListener la USER_UPDATED
+    @Transactional
+    public void syncUser(Long userId, String username, String role) {
+        repo.findByUserId(userId).ifPresent(c -> {
+            c.setUsername(username);
+            c.setRole(Credential.Role.valueOf(role));
+            repo.save(c);
+        });
     }
 }

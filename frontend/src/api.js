@@ -22,6 +22,7 @@ export async function request(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (session?.token) headers.Authorization = `Bearer ${session.token}`;
 
+  // trimite cererea la gateway
   const res = await fetch(API_URL + path, {
     method,
     headers,
@@ -47,6 +48,7 @@ export async function request(path, { method = 'GET', body } = {}) {
     throw new Error(message);
   }
 
+  // returneaza datele primite
   if (res.status === 204) return null;
   const text = await res.text();
   return text ? JSON.parse(text) : null;
@@ -74,3 +76,9 @@ export const assignDevice = (deviceId, userId) =>
   request(`/devices/${deviceId}/assign/${userId}`, { method: 'PUT' });
 export const unassignDevice = (deviceId) =>
   request(`/devices/${deviceId}/unassign`, { method: 'PUT' });
+
+// ---- Monitoring ----
+export const getUserConsumption = (userId, date) =>
+    request(`/monitoring/user/${userId}?date=${date}`);
+export const getDeviceConsumption = (userId, deviceId, date) =>
+    request(`/monitoring/user/${userId}/devices/${deviceId}?date=${date}`);
