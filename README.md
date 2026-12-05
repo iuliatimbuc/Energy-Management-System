@@ -1,7 +1,6 @@
 # Energy Management System – Tema 2
 
 **Sisteme Distribuite - Tema 2: Comunicare Asincronă**
-Universitatea Tehnică din Cluj-Napoca, 2026-2027
 
 Tema 2 extinde sistemul Energy Management System din Tema 1 cu **comunicare asincronă prin RabbitMQ**:
 - un **Monitoring Microservice** care primește măsurătorile de la dispozitive, calculează consumul
