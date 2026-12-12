@@ -23,7 +23,7 @@ Roluri:
 
 ## 1. Arhitectura
 
-![Diagrama de deployment](docs/deployment-diagram3.png)
+![Diagrama de deployment](docs/deployment-diagram3.drawio.png)
 
 | Componentă | Tehnologie | Port (container) | Expus pe host | Bază de date |
 |---|---|---|---|---|
