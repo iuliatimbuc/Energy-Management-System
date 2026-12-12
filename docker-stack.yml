@@ -1,0 +1,199 @@
+# Docker Swarm
+#   docker swarm init
+#   docker compose build
+#   docker stack deploy -c docker-stack.yml ems
+#   docker service ls
+#   docker service scale ems_monitoring-service=3
+#   docker stack rm ems
+
+x-rabbit-env: &rabbit-env
+  SPRING_RABBITMQ_HOST: rabbitmq
+  SPRING_RABBITMQ_USERNAME: ems
+  SPRING_RABBITMQ_PASSWORD: ems
+
+x-restart: &restart
+  restart_policy:
+    condition: on-failure
+    delay: 10s
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ems
+      RABBITMQ_DEFAULT_PASS: ems
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks: [ds-net]
+
+  auth-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    networks: [ds-net]
+
+  user-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    networks: [ds-net]
+
+  device-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: device_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - device-db-data:/var/lib/postgresql/data
+    networks: [ds-net]
+
+  # O SINGURA baza de date pentru toate replicile de monitoring
+  monitoring-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: monitoring_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - monitoring-db-data:/var/lib/postgresql/data
+    networks: [ds-net]
+
+  auth-service:
+    image: ems/auth:latest
+    environment:
+      <<: *rabbit-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      JWT_SECRET: energy-management-system-secret-key-ds-2026-very-long
+      USER_SERVICE_URL: http://user-service:8081
+    deploy: *restart
+    networks: [ds-net]
+
+  user-service:
+    image: ems/user:latest
+    environment:
+      <<: *rabbit-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/user_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      AUTH_SERVICE_URL: http://auth-service:8083
+    deploy: *restart
+    networks: [ds-net]
+
+  device-service:
+    image: ems/device:latest
+    environment:
+      <<: *rabbit-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://device-db:5432/device_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    deploy: *restart
+    networks: [ds-net]
+
+  # N replici; fiecare isi ia id-ul din slotul Swarm (1, 2, ...) -> consuma din monitoring.ingest.<slot>
+  monitoring-service:
+    image: ems/monitoring:latest
+    environment:
+      <<: *rabbit-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://monitoring-db:5432/monitoring_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      REPLICA_ID: "{{.Task.Slot}}"
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    networks: [ds-net]
+
+  load-balancer:
+    image: ems/load-balancer:latest
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *rabbit-env
+      LB_REPLICAS: 2
+      LB_AUTO_DETECT: "true"
+      LB_MANAGEMENT_URL: http://rabbitmq:15672
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    networks: [ds-net]
+
+  chat-service:
+    image: ems/chat:latest
+    environment:
+      <<: *rabbit-env
+      AI_PROVIDER: gemini
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: gemini-3.5-flash-lite
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    networks: [ds-net]
+
+  websocket-service:
+    image: ems/websocket:latest
+    environment:
+      <<: *rabbit-env
+      JWT_SECRET: energy-management-system-secret-key-ds-2026-very-long
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    networks: [ds-net]
+
+  gateway:
+    image: ems/gateway:latest
+    ports:
+      - "8080:8080"
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8083
+      USER_SERVICE_URL: http://user-service:8081
+      DEVICE_SERVICE_URL: http://device-service:8082
+      MONITORING_SERVICE_URL: http://monitoring-service:8084
+      CHAT_SERVICE_URL: http://chat-service:8086
+      WEBSOCKET_SERVICE_URL: ws://websocket-service:8087
+      JWT_SECRET: energy-management-system-secret-key-ds-2026-very-long
+    deploy: *restart
+    networks: [ds-net]
+
+  frontend:
+    image: ems/frontend:latest
+    ports:
+      - "3000:80"
+    networks: [ds-net]
+
+volumes:
+  auth-db-data:
+    external: true
+    name: energy-management-system_auth-db-data
+  user-db-data:
+    external: true
+    name: energy-management-system_user-db-data
+  device-db-data:
+    external: true
+    name: energy-management-system_device-db-data
+  monitoring-db-data:
+    external: true
+    name: energy-management-system_monitoring-db-data
+
+networks:
+  ds-net:
+    driver: overlay

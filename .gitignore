@@ -17,3 +17,6 @@ HELP.md
 __pycache__/
 *.pyc
 .venv/
+
+# secrete (cheia AI)
+.env

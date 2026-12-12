@@ -82,3 +82,12 @@ export const getUserConsumption = (userId, date) =>
     request(`/monitoring/user/${userId}?date=${date}`);
 export const getDeviceConsumption = (userId, deviceId, date) =>
     request(`/monitoring/user/${userId}/devices/${deviceId}?date=${date}`);
+
+
+// ---- Chat (Tema 3) ----
+export const sendChatMessage = (text, target) =>
+    request('/chat/messages', { method: 'POST', body: { text, target } });
+export const getChatHistory = () => request('/chat/history');
+export const getAdminConversations = () => request('/chat/admin/conversations');
+export const replyToClient = (userId, text) =>
+    request(`/chat/admin/reply/${userId}`, { method: 'POST', body: { text } });

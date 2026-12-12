@@ -84,6 +84,7 @@ services:
 
   auth-service:
     build: ./auth
+    image: ems/auth:latest
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/auth_db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -102,6 +103,7 @@ services:
 
   user-service:
     build: ./user
+    image: ems/user:latest
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/user_db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -121,6 +123,7 @@ services:
 
   device-service:
     build: ./device
+    image: ems/device:latest
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://device-db:5432/device_db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -137,6 +140,7 @@ services:
 
   monitoring-service:
     build: ./monitoring
+    image: ems/monitoring:latest
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://monitoring-db:5432/monitoring_db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -144,15 +148,80 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ems
       SPRING_RABBITMQ_PASSWORD: ems
+      REPLICA_ID: 1
     depends_on:
       monitoring-db:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-    networks: [ds-net] 
+    networks: [ds-net]
+
+  monitoring-service-2:
+    build: ./monitoring
+    image: ems/monitoring:latest
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://monitoring-db:5432/monitoring_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
+      REPLICA_ID: 2
+    depends_on:
+      monitoring-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks: [ds-net]
+
+  load-balancer:
+    build: ./load-balancer
+    image: ems/load-balancer:latest
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
+      LB_REPLICAS: 2
+      LB_AUTO_DETECT: "true"
+      LB_MANAGEMENT_URL: http://rabbitmq:15672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [ds-net]
+
+  chat-service:
+    build: ./chat
+    image: ems/chat:latest
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
+      AI_PROVIDER: gemini
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: gemini-3.5-flash-lite
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [ds-net]
+
+  websocket-service:
+    build: ./websocket
+    image: ems/websocket:latest
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ems
+      SPRING_RABBITMQ_PASSWORD: ems
+      JWT_SECRET: energy-management-system-secret-key-ds-2026-very-long
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [ds-net]
 
   gateway:
     build: ./gateway
+    image: ems/gateway:latest
     ports:
       - "8080:8080"
     environment:
@@ -160,16 +229,21 @@ services:
       USER_SERVICE_URL: http://user-service:8081
       DEVICE_SERVICE_URL: http://device-service:8082
       MONITORING_SERVICE_URL: http://monitoring-service:8084
+      CHAT_SERVICE_URL: http://chat-service:8086
+      WEBSOCKET_SERVICE_URL: ws://websocket-service:8087
       JWT_SECRET: energy-management-system-secret-key-ds-2026-very-long
     depends_on:
       - auth-service
       - user-service
       - device-service
       - monitoring-service
+      - chat-service
+      - websocket-service
     networks: [ds-net]
 
   frontend:
     build: ./frontend
+    image: ems/frontend:latest
     ports:
       - "3000:80"
     depends_on:

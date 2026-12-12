@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { getDevicesOfUser, getUser, getUserConsumption, getDeviceConsumption } from '../api';
 import { useAuth } from '../auth';
 import ConsumptionChart from '../components/ConsumptionChart';
+import Notifications from '../components/Notifications.jsx';
+import ChatBox from '../components/ChatBox';
 
 // ziua de azi in format yyyy-mm-dd (ora locala)
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -120,6 +122,8 @@ export default function ClientPage() {
                     ))}
                 </div>
             )}
+            <Notifications />
+            <ChatBox />
         </div>
     );
 }

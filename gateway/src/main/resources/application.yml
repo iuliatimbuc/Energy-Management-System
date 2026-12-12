@@ -47,6 +47,18 @@ spring:
               filters:
                 - StripPrefix=1
 
+            - id: chat-service
+              uri: ${CHAT_SERVICE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/chat/**
+              filters:
+                - StripPrefix=1
+
+            - id: websocket-service
+              uri: ${WEBSOCKET_SERVICE_URL:ws://localhost:8087}
+              predicates:
+                - Path=/ws/**
+
             - id: auth-docs
               uri: ${AUTH_SERVICE_URL:http://localhost:8083}
               predicates:

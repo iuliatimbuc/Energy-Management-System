@@ -15,9 +15,9 @@ public class RabbitConfig {
     public static final String SYNC_EXCHANGE = "sync.exchange";
     public static final String MONITORING_SYNC_QUEUE = "sync.monitoring";
 
-    // data collection broker
-    public static final String DATA_EXCHANGE = "data.exchange";
-    public static final String MEASUREMENTS_QUEUE = "monitoring.measurements";
+    // notificari de supraconsum -> consumate de websocket-service
+    public static final String NOTIFICATION_EXCHANGE = "notification.exchange";
+    public static final String OVERCONSUMPTION_KEY = "notification.overconsumption";
 
     @Bean
     public TopicExchange syncExchange() {
@@ -35,19 +35,13 @@ public class RabbitConfig {
     }
 
     @Bean
-    public TopicExchange dataExchange() {
-        return new TopicExchange(DATA_EXCHANGE);
+    public Queue ingestQueue(@Value("${monitoring.ingest-queue}") String name) {
+        System.out.println("[DATA] this replica consumes from: " + name);
+        return new Queue(name, true);
     }
 
     @Bean
-    public Queue measurementsQueue() {
-        return new Queue(MEASUREMENTS_QUEUE, true);
-    }
-
-    @Bean
-    public Binding measurementsBinding(Queue measurementsQueue, TopicExchange dataExchange,
-                                       @Value("${monitoring.subscribe}") String pattern) {
-        System.out.println("[DATA] subscribed to " + DATA_EXCHANGE + " with pattern: " + pattern);
-        return BindingBuilder.bind(measurementsQueue).to(dataExchange).with(pattern);
+    public TopicExchange notificationExchange() {
+        return new TopicExchange(NOTIFICATION_EXCHANGE);
     }
 }

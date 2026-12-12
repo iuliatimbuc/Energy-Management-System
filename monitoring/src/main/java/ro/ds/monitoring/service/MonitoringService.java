@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.ds.monitoring.dto.HourlyValue;
 import ro.ds.monitoring.exception.NotFoundException;
+import ro.ds.monitoring.messaging.NotificationPublisher;
 import ro.ds.monitoring.model.HourlyConsumption;
 import ro.ds.monitoring.model.MonitoredDevice;
 import ro.ds.monitoring.repository.HourlyConsumptionRepository;
@@ -21,13 +22,16 @@ public class MonitoringService {
     private final MonitoredDeviceRepository devices;
     private final HourlyConsumptionRepository hourly;
     private final ZoneId zone;
+    private final NotificationPublisher notifications;
 
     public MonitoringService(MonitoredDeviceRepository devices,
                              HourlyConsumptionRepository hourly,
-                             @Value("${monitoring.zone}") String zone) {
+                             @Value("${monitoring.zone}") String zone,
+                             NotificationPublisher notifications) {
         this.devices = devices;
         this.hourly = hourly;
         this.zone = ZoneId.of(zone);
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -48,7 +52,8 @@ public class MonitoringService {
 
     @Transactional
     public void addMeasurement(long deviceId, long timestampMillis, double value) {
-        if (!devices.existsById(deviceId)) {
+        MonitoredDevice device = devices.findById(deviceId).orElse(null);
+        if (device == null) {
             System.out.println("[DATA] unknown device " + deviceId + " -> measurement ignored");
             return;
         }
@@ -65,10 +70,18 @@ public class MonitoringService {
                     n.setEnergy(0.0);
                     return n;
                 });
-        h.setEnergy(h.getEnergy() + value);
+        double before = h.getEnergy();
+        h.setEnergy(before + value);
         hourly.save(h);
 
         System.out.printf("[DATA] device %d, hour %s -> total %.3f kWh%n", deviceId, hourStart, h.getEnergy());
+
+        //consumul orei a depasit maximul -> notificare
+        // o singura data pe ora, in momentul depasirii, doar daca device-ul are proprietar
+        Double max = device.getMaxConsumption();
+        if (max != null && device.getUserId() != null && before <= max && h.getEnergy() > max) {
+            notifications.overconsumption(device, hourStart, h.getEnergy());
+        }
     }
 
     // consumul pe ore al unui singur device al userului

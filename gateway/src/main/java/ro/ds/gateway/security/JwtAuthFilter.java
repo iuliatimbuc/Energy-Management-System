@@ -64,17 +64,20 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
         ServerHttpRequest mutated = req.mutate()
                 .header("X-User-Id", String.valueOf(userId))
                 .header("X-User-Role", role)
+                .header("X-Username", claims.getSubject())
                 .build();
         return chain.filter(exchange.mutate().request(mutated).build());
     }
 
     // CLIENT: doar GET pe device-urile lui si pe propriul profil
     private boolean clientAllowed(HttpMethod method, String path, Long userId) {
+        if (method == HttpMethod.POST) return path.equals("/api/chat/messages");
         if (method != HttpMethod.GET) return false;
         return path.equals("/api/devices/user/" + userId)
                 || path.equals("/api/users/" + userId)
                 || path.equals("/api/monitoring/user/" + userId)
-                || path.startsWith("/api/monitoring/user/" + userId + "/");
+                || path.startsWith("/api/monitoring/user/" + userId + "/")
+                || path.equals("/api/chat/history");
     }
 
     private Mono<Void> reject(ServerWebExchange exchange, HttpStatus status) {

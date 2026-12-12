@@ -22,7 +22,7 @@ public class MeasurementListener {
         this.mapper = mapper;
     }
 
-    @RabbitListener(queues = RabbitConfig.MEASUREMENTS_QUEUE)
+    @RabbitListener(queues = "${monitoring.ingest-queue}")
     public void onMeasurement(Message message) throws Exception {
         String json = new String(message.getBody(), StandardCharsets.UTF_8);
         String routingKey = message.getMessageProperties().getReceivedRoutingKey();
