@@ -242,7 +242,10 @@ services:
     networks: [ds-net]
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
     image: ems/frontend:latest
     ports:
       - "3000:80"

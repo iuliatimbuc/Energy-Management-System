@@ -3,7 +3,11 @@ import { Client } from '@stomp/stompjs';
 import { loadSession } from './api';
 
 // WebSocket-ul trece prin gateway: ws://localhost:8080/ws -> websocket-service
-const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8080/ws';
+const API_URL = import.meta.env.VITE_API_URL || '';
+const WS_URL = import.meta.env.VITE_WS_URL
+    || (API_URL.startsWith('/')
+        ? `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws`
+        : 'ws://localhost:8080/ws');
 
 // subscriptions: { '/user/queue/chat': (msg) => ... }; intoarce true cand e conectat
 export function useStomp(subscriptions) {

@@ -1,0 +1,34 @@
+stages:
+  - build
+  - deploy
+
+default:
+  tags:
+    - azure
+
+# construieste toate imaginile pe VM
+build:
+  stage: build
+  script:
+    - docker compose build
+
+# porneste / actualizeaza stack-ul in Docker Swarm
+deploy:
+  stage: deploy
+  script:
+    - for v in auth user device monitoring; do docker volume create energy-management-system_${v}-db-data; done
+    - docker stack deploy --resolve-image never -c docker-stack.yml ems
+    - for s in auth-service user-service device-service monitoring-service load-balancer chat-service websocket-service gateway frontend; do docker service update --force --detach ems_$s; done
+    - sleep 60
+    - docker service ls
+
+# manual: pune datele din db/*.sql in bazele de pe VM (admin, clienti, device-uri)
+restore-db:
+  stage: deploy
+  needs: [deploy]
+  when: manual
+  script:
+    - docker exec -i $(docker ps -q -f name=ems_auth-db) psql -U postgres -d auth_db < db/auth_db.sql
+    - docker exec -i $(docker ps -q -f name=ems_user-db) psql -U postgres -d user_db < db/user_db.sql
+    - docker exec -i $(docker ps -q -f name=ems_device-db) psql -U postgres -d device_db < db/device_db.sql
+    - docker exec -i $(docker ps -q -f name=ems_monitoring-db) psql -U postgres -d monitoring_db < db/monitoring_db.sql
