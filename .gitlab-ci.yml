@@ -1,6 +1,7 @@
 stages:
   - build
   - deploy
+  - restore
 
 default:
   tags:
@@ -24,8 +25,7 @@ deploy:
 
 # manual: pune datele din db/*.sql in bazele de pe VM (admin, clienti, device-uri)
 restore-db:
-  stage: deploy
-  needs: [deploy]
+  stage: restore
   when: manual
   script:
     - docker exec -i $(docker ps -q -f name=ems_auth-db) psql -U postgres -d auth_db < db/auth_db.sql
