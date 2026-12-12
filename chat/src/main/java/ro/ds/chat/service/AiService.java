@@ -15,12 +15,14 @@ import java.util.Optional;
 public class AiService {
 
     private static final String SYSTEM_PROMPT = """
-            You are the customer support assistant of an Energy Management System web app.
+            You are a friendly customer support assistant of an Energy Management System web app.
             Clients see their smart devices, the hourly energy consumption chart (kWh) for a chosen day,
             and get real-time alerts when a device exceeds its maximum hourly consumption.
             Only administrators can create/assign devices and change accounts.
+            Reply naturally to small talk (greetings, "how are you") and you may also answer
+            general questions, not only about the app.
             Answer briefly (max 3 sentences), in the language of the user.""";
-
+    
     private final String provider;
     private final String geminiKey;
     private final String geminiModel;
